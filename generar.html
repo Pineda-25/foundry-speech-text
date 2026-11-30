@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Texto a voz</title>
+</head>
+<body>
+  <main>
+    <h1>Texto a voz</h1>
+    <p>Escribe el texto que deseas convertir en audio.</p>
+
+    <form id="formulario">
+      <label for="texto">Texto</label><br>
+      <textarea id="texto" name="texto" rows="8" cols="50" required></textarea><br>
+      <button type="submit">Generar WAV</button>
+    </form>
+    <p id="estado" role="status"></p>
+    <audio id="audio" controls hidden></audio>
+    <a id="descarga" download="voz.wav" hidden>Descargar WAV</a>
+
+    <p><a href="/transcribir.html">Ir a voz a texto</a></p>
+  </main>
+  <script>
+    const formulario = document.querySelector('#formulario');
+    const estado = document.querySelector('#estado');
+    const audio = document.querySelector('#audio');
+    const descarga = document.querySelector('#descarga');
+    let urlAudio;
+
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const boton = formulario.querySelector('button');
+      boton.disabled = true;
+      estado.textContent = 'Generando audio...';
+      audio.hidden = true;
+      descarga.hidden = true;
+      if (urlAudio) URL.revokeObjectURL(urlAudio);
+
+      try {
+        const respuesta = await fetch('/api/texto-a-voz', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ texto: formulario.texto.value })
+        });
+        if (!respuesta.ok) throw new Error(await respuesta.text());
+        urlAudio = URL.createObjectURL(await respuesta.blob());
+        audio.src = urlAudio;
+        descarga.href = urlAudio;
+        audio.hidden = false;
+        descarga.hidden = false;
+        estado.textContent = 'Audio generado.';
+      } catch (error) {
+        estado.textContent = `Error: ${error.message}`;
+      } finally {
+        boton.disabled = false;
+      }
+    });
+
+  </script>
+</body>
+</html>

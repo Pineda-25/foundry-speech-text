@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voz a texto</title>
+</head>
+<body>
+  <main>
+    <h1>Voz a texto</h1>
+    <p>Selecciona un archivo WAV para transcribirlo.</p>
+    <form id="formulario-wav">
+      <label for="archivo-wav">Archivo WAV</label><br>
+      <input id="archivo-wav" type="file" accept=".wav,audio/wav" required><br>
+      <button type="submit">Transcribir audio</button>
+    </form>
+    <p id="estado-transcripcion" role="status"></p>
+    <p id="transcripcion"></p>
+    <p><a href="/generar.html">Ir a texto a voz</a></p>
+  </main>
+  <script>
+    const formularioWav = document.querySelector('#formulario-wav');
+    const archivoWav = document.querySelector('#archivo-wav');
+    const estadoTranscripcion = document.querySelector('#estado-transcripcion');
+    const transcripcion = document.querySelector('#transcripcion');
+
+    formularioWav.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const boton = formularioWav.querySelector('button');
+      boton.disabled = true;
+      estadoTranscripcion.textContent = 'Transcribiendo audio...';
+      transcripcion.textContent = '';
+
+      try {
+        const respuesta = await fetch('/api/voz-a-texto', {
+          method: 'POST',
+          headers: { 'Content-Type': 'audio/wav' },
+          body: archivoWav.files[0]
+        });
+        if (!respuesta.ok) throw new Error(await respuesta.text());
+        const resultado = await respuesta.json();
+        transcripcion.textContent = resultado.texto || 'No se reconoció voz en el audio.';
+        estadoTranscripcion.textContent = 'Transcripción completa.';
+      } catch (error) {
+        estadoTranscripcion.textContent = `Error: ${error.message}`;
+      } finally {
+        boton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
