@@ -64,8 +64,10 @@ reconocedor.recognized = (_emisor, evento) => {
   if (evento.result.reason !== sdk.ResultReason.TranslatedSpeech) return;
   const original = evento.result.text;
   const traduccion = evento.result.translations.get(opcion === 'e' ? 'en' : 'es');
-  console.log(`\nEspañol: ${opcion === 'e' ? original : traduccion}`);
-  console.log(`Inglés: ${opcion === 'i' ? original : traduccion}\n`);
+  const idiomaOriginal = opcion === 'e' ? 'Español' : 'Inglés';
+  const idiomaTraduccion = opcion === 'e' ? 'Inglés' : 'Español';
+  console.log(`\nHablaste (${idiomaOriginal}): ${original}`);
+  console.log(`Traducción (${idiomaTraduccion}): ${traduccion || 'No disponible'}\n`);
 };
 reconocedor.canceled = (_emisor, evento) => {
   if (evento.reason === sdk.CancellationReason.Error) console.error('Error de Azure:', evento.errorDetails);
