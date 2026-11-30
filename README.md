@@ -2,12 +2,6 @@
 
 Aplicación de ejemplo para convertir texto en voz, transcribir audio y traducir voz entre español e inglés mediante Azure Speech. Incluye una interfaz web local y una herramienta de terminal para traducción de voz.
 
-## Demostración
-
-La siguiente demostración muestra cómo escribir un texto, generar el archivo WAV y escuchar el resultado:
-
-https://github.com/user-attachments/assets/6b950a17-4831-4bfd-8f9d-d9fc18731080
-
 ## Funcionalidades
 
 - **Texto a voz:** escribe un texto y genera un archivo WAV que puedes escuchar o descargar.
@@ -62,6 +56,12 @@ Abre una de estas páginas en el navegador:
 - [Voz a texto](http://localhost:3000/transcribir.html): selecciona un WAV para transcribirlo o inicia el micrófono para reconocer voz en tiempo real. El navegador solicitará permiso para usarlo.
 
 El servidor escucha en `localhost:3000`. Para detenerlo, pulsa `Ctrl + C` en la terminal.
+
+## Demostración
+
+La siguiente demostración muestra cómo escribir un texto, generar el archivo WAV y escuchar el resultado:
+
+https://github.com/user-attachments/assets/6b950a17-4831-4bfd-8f9d-d9fc18731080
 
 ## Traducción de voz en la terminal
 
