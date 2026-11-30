@@ -8,44 +8,122 @@
 <body>
   <main>
     <h1>Voz a texto</h1>
-    <p>Selecciona un archivo WAV para transcribirlo.</p>
+    <h2>Subir un archivo WAV</h2>
     <form id="formulario-wav">
       <label for="archivo-wav">Archivo WAV</label><br>
       <input id="archivo-wav" type="file" accept=".wav,audio/wav" required><br>
       <button type="submit">Transcribir audio</button>
     </form>
-    <p id="estado-transcripcion" role="status"></p>
-    <p id="transcripcion"></p>
+
+    <h2>Hablar en tiempo real</h2>
+    <button id="iniciar" type="button">Iniciar micrófono</button>
+    <button id="detener" type="button" disabled>Detener</button>
+    <p id="estado" role="status"></p>
+    <p id="texto"></p>
+    <p id="parcial"></p>
     <p><a href="/generar.html">Ir a texto a voz</a></p>
   </main>
   <script>
-    const formularioWav = document.querySelector('#formulario-wav');
-    const archivoWav = document.querySelector('#archivo-wav');
-    const estadoTranscripcion = document.querySelector('#estado-transcripcion');
-    const transcripcion = document.querySelector('#transcripcion');
+    const estado = document.querySelector('#estado');
+    const texto = document.querySelector('#texto');
+    const parcial = document.querySelector('#parcial');
+    const iniciar = document.querySelector('#iniciar');
+    const detener = document.querySelector('#detener');
+    let conexion, microfono, contexto, procesador;
 
-    formularioWav.addEventListener('submit', async (evento) => {
+    document.querySelector('#formulario-wav').addEventListener('submit', async (evento) => {
       evento.preventDefault();
-      const boton = formularioWav.querySelector('button');
+      const boton = evento.currentTarget.querySelector('button');
       boton.disabled = true;
-      estadoTranscripcion.textContent = 'Transcribiendo audio...';
-      transcripcion.textContent = '';
-
+      estado.textContent = 'Transcribiendo audio...';
+      texto.textContent = '';
+      parcial.textContent = '';
       try {
         const respuesta = await fetch('/api/voz-a-texto', {
           method: 'POST',
           headers: { 'Content-Type': 'audio/wav' },
-          body: archivoWav.files[0]
+          body: document.querySelector('#archivo-wav').files[0]
         });
         if (!respuesta.ok) throw new Error(await respuesta.text());
         const resultado = await respuesta.json();
-        transcripcion.textContent = resultado.texto || 'No se reconoció voz en el audio.';
-        estadoTranscripcion.textContent = 'Transcripción completa.';
+        texto.textContent = resultado.texto || 'No se reconoció voz en el audio.';
+        estado.textContent = 'Transcripción completa.';
       } catch (error) {
-        estadoTranscripcion.textContent = `Error: ${error.message}`;
+        estado.textContent = `Error: ${error.message}`;
       } finally {
         boton.disabled = false;
       }
+    });
+
+    function cerrarMicrofono() {
+      if (procesador) procesador.disconnect();
+      if (microfono) microfono.getTracks().forEach((pista) => pista.stop());
+      if (contexto) contexto.close();
+      procesador = microfono = contexto = null;
+      iniciar.disabled = false;
+      detener.disabled = true;
+    }
+
+    iniciar.addEventListener('click', async () => {
+      iniciar.disabled = true;
+      texto.textContent = '';
+      parcial.textContent = '';
+      estado.textContent = 'Conectando...';
+      try {
+        microfono = await navigator.mediaDevices.getUserMedia({ audio: true });
+        contexto = new AudioContext();
+        const fuente = contexto.createMediaStreamSource(microfono);
+        procesador = contexto.createScriptProcessor(4096, 1, 1);
+        const protocolo = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        conexion = new WebSocket(`${protocolo}//${location.host}/api/microfono`);
+        conexion.binaryType = 'arraybuffer';
+
+        conexion.onmessage = (evento) => {
+          const mensaje = JSON.parse(evento.data);
+          if (mensaje.tipo === 'listo') {
+            estado.textContent = 'Escuchando... Habla ahora.';
+            detener.disabled = false;
+            fuente.connect(procesador);
+            procesador.connect(contexto.destination);
+          } else if (mensaje.tipo === 'parcial') {
+            parcial.textContent = mensaje.texto;
+          } else if (mensaje.tipo === 'final') {
+            texto.textContent += (texto.textContent ? ' ' : '') + mensaje.texto;
+            parcial.textContent = '';
+          } else if (mensaje.tipo === 'error') {
+            estado.textContent = mensaje.texto;
+          }
+        };
+        conexion.onclose = () => {
+          cerrarMicrofono();
+          if (estado.textContent === 'Escuchando... Habla ahora.' || estado.textContent === 'Finalizando...') {
+            estado.textContent = 'Micrófono detenido.';
+          }
+        };
+        conexion.onerror = () => { estado.textContent = 'No se pudo conectar con el servidor.'; };
+        procesador.onaudioprocess = (evento) => {
+          if (conexion.readyState !== WebSocket.OPEN) return;
+          const entrada = evento.inputBuffer.getChannelData(0);
+          const proporcion = contexto.sampleRate / 16000;
+          const pcm = new Int16Array(Math.floor(entrada.length / proporcion));
+          for (let i = 0; i < pcm.length; i++) {
+            const muestra = Math.max(-1, Math.min(1, entrada[Math.floor(i * proporcion)]));
+            pcm[i] = muestra < 0 ? muestra * 32768 : muestra * 32767;
+          }
+          conexion.send(pcm.buffer);
+        };
+      } catch (error) {
+        estado.textContent = `No se pudo iniciar el micrófono: ${error.message}`;
+        cerrarMicrofono();
+      }
+    });
+
+    detener.addEventListener('click', () => {
+      detener.disabled = true;
+      if (procesador) procesador.disconnect();
+      if (microfono) microfono.getTracks().forEach((pista) => pista.stop());
+      estado.textContent = 'Finalizando...';
+      if (conexion?.readyState === WebSocket.OPEN) conexion.send('detener');
     });
   </script>
 </body>
